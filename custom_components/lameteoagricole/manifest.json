@@ -1,10 +1,11 @@
 {
   "domain": "lameteoagricole",
   "name": "La Meteo Agricole",
-  "codeowners": [],
+  "codeowners": ["@romdesgrouas"],
   "config_flow": true,
-  "documentation": "https://www.lameteoagricole.net/",
+  "documentation": "https://github.com/romdesgrouas/lameteoagricoleHA",
+  "issue_tracker": "https://github.com/romdesgrouas/lameteoagricoleHA/issues",
   "iot_class": "cloud_polling",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

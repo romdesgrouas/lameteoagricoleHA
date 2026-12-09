@@ -184,6 +184,8 @@ class LaMeteoAgricoleWeather(CoordinatorEntity, WeatherEntity):
                 "native_wind_speed": day.wind_speed,
                 "native_wind_gust_speed": day.wind_gust_speed,
                 "wind_bearing": day.wind_bearing,
+                "humidity": day.humidity,
+                "cloud_coverage": day.cloud_coverage,
             }
             forecasts.append({key: value for key, value in item.items() if value is not None})
         return forecasts

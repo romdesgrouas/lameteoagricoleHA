@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 import html
 import json
@@ -34,6 +34,7 @@ class ForecastDay:
     apparent_temperature: float | None = None
     humidity: int | None = None
     cloud_coverage: int | None = None
+    uv_index: int | None = None
 
 
 @dataclass(slots=True)
@@ -51,6 +52,7 @@ class ForecastHour:
     apparent_temperature: float | None = None
     humidity: int | None = None
     cloud_coverage: int | None = None
+    uv_index: int | None = None
 
 
 @dataclass(slots=True)
@@ -83,6 +85,16 @@ class MoonData:
 
 
 @dataclass(slots=True)
+class AlertData:
+    """Weather alert data."""
+
+    event: str
+    level: str
+    end: str | None = None
+    label: str | None = None
+
+
+@dataclass(slots=True)
 class WeatherData:
     """Weather data returned by the site."""
 
@@ -91,6 +103,7 @@ class WeatherData:
     hourly_forecast: list[ForecastHour]
     sun: SunData | None = None
     moon: MoonData | None = None
+    alerts: list[AlertData] = field(default_factory=list)
 
     @property
     def current(self) -> ForecastHour | ForecastDay | None:
@@ -161,6 +174,7 @@ def parse_weather_page(markup: str) -> WeatherData:
     location_name = _parse_location_name(markup)
     sun = _parse_sun_data(markup)
     moon = _parse_moon_data(markup)
+    alerts = _parse_alerts(markup)
     base_year = _parse_valid_from(markup).year
 
     table = _extract_table(markup)
@@ -171,6 +185,7 @@ def parse_weather_page(markup: str) -> WeatherData:
         _parse_forecast_cell(day, cell)
         for day, cell in zip(headers, cells, strict=False)
     ]
+    _apply_daily_extra_rows(table, forecasts)
     forecasts = [forecast for forecast in forecasts if forecast.condition or forecast.temperature]
 
     if not forecasts:
@@ -182,6 +197,7 @@ def parse_weather_page(markup: str) -> WeatherData:
         hourly_forecast=[],
         sun=sun,
         moon=moon,
+        alerts=alerts,
     )
 
 
@@ -338,6 +354,41 @@ def _parse_moon_phase_events(block: str) -> dict[str, str]:
     return events
 
 
+def _parse_alerts(markup: str) -> list[AlertData]:
+    """Extract weather alert banners from the page."""
+    alerts: list[AlertData] = []
+    for block in re.findall(
+        r'<div class="alert alert-light[^"]*">(.*?)</div>\s*<!-- \.alert -->',
+        markup,
+        flags=re.IGNORECASE | re.DOTALL,
+    ):
+        text = _clean_text(block)
+        if not text:
+            continue
+
+        match = re.search(
+            r"\b(Alerte|Vigilance)\s+(.+?)(?:\s*-\s*Fin\s+(.+))?$",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            continue
+
+        event = _alert_event_name(match.group(2))
+        if not event:
+            continue
+
+        alerts.append(
+            AlertData(
+                event=event,
+                level=_alert_level(match.group(1), block),
+                end=_clean_text(match.group(3)),
+                label=text,
+            )
+        )
+    return alerts
+
+
 def _parse_valid_from(markup: str) -> date:
     """Extract the forecast start date from JSON-LD."""
     match = re.search(r'"validFrom"\s*:\s*"(\d{4}-\d{2}-\d{2})"', markup)
@@ -420,6 +471,26 @@ def _extract_body_cells(table: str) -> list[str]:
     if not tbody:
         raise ValueError("Forecast body not found")
     return re.findall(r"<td[^>]*>(.*?)</td>", tbody.group(1), flags=re.IGNORECASE | re.DOTALL)
+
+
+def _apply_daily_extra_rows(table: str, forecasts: list[ForecastDay]) -> None:
+    """Apply additional daily metrics stored in secondary table rows."""
+    rows = re.findall(
+        r'<tr[^>]+data-rows=["\']more["\'][^>]*>(.*?)</tr>',
+        table,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    for row in rows:
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.IGNORECASE | re.DOTALL)
+        if not cells:
+            continue
+        for forecast, cell in zip(forecasts, cells, strict=False):
+            if forecast.humidity is None:
+                forecast.humidity = _integer(_metric_before_label(cell, r">\s*Humidit"))
+            if forecast.uv_index is None:
+                forecast.uv_index = _integer(_metric_before_label(cell, r">\s*Indice UV"))
+            if forecast.cloud_coverage is None:
+                forecast.cloud_coverage = _integer(_metric_before_label(cell, r">\s*N.bulosit"))
 
 
 def _parse_forecast_cell(day: date, cell: str) -> ForecastDay:
@@ -555,7 +626,7 @@ def _metric_before_label(value: str, label_pattern: str) -> str | None:
         return None
     prefix = value[max(0, label.start() - 400) : label.start()]
     matches = re.findall(
-        r'<span class="fw-bold">(\d+)</span>\s*<span[^>]*>%</span>',
+        r'<span class="fw-bold">(\d+)</span>(?:\s*<span[^>]*>%</span>)?',
         prefix,
         flags=re.IGNORECASE | re.DOTALL,
     )
@@ -576,12 +647,62 @@ def _integer(value: str | None) -> int | None:
     return int(value)
 
 
+def _alert_event_name(value: str | None) -> str | None:
+    """Map site alert labels to Meteo France alert attribute names."""
+    if not value:
+        return None
+
+    normalized = _normalize(value)
+    alerts = {
+        "vent violent": "Vent violent",
+        "pluie inondation": "Pluie-inondation",
+        "pluie-inondation": "Pluie-inondation",
+        "orages": "Orages",
+        "inondation": "Inondation",
+        "neige verglas": "Neige-verglas",
+        "neige-verglas": "Neige-verglas",
+        "canicule": "Canicule",
+        "grand froid": "Grand-froid",
+        "grand-froid": "Grand-froid",
+        "avalanches": "Avalanches",
+        "vagues submersion": "Vagues-submersion",
+        "vagues-submersion": "Vagues-submersion",
+    }
+    for needle, event in alerts.items():
+        if needle in normalized:
+            return event
+    return value.strip().capitalize()
+
+
+def _alert_level(kind: str, block: str) -> str:
+    """Map site alert style to Meteo France color labels."""
+    normalized = _normalize(f"{kind} {block}")
+    if "text-danger" in normalized or "rouge" in normalized:
+        return "Rouge"
+    if "text-orange" in normalized or "orange" in normalized or "alerte" in normalized:
+        return "Orange"
+    return "Jaune"
+
+
 def _clean_text(value: str | None) -> str | None:
     """Strip HTML tags and normalize spaces."""
     if value is None:
         return None
     text = re.sub(r"<[^>]+>", " ", value)
     text = html.unescape(text).replace("\xa0", " ")
+    text = (
+        text.replace("Ã©", "é")
+        .replace("Ã¨", "è")
+        .replace("Ãª", "ê")
+        .replace("Ã»", "û")
+        .replace("Ã¹", "ù")
+        .replace("Ã ", "à")
+        .replace("Ã¢", "â")
+        .replace("Ã´", "ô")
+        .replace("Ã®", "î")
+        .replace("Ã¯", "ï")
+        .replace("Ã§", "ç")
+    )
     return re.sub(r"\s+", " ", text).strip()
 
 

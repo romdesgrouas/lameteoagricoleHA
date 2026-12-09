@@ -1,10 +1,29 @@
 # Integration Home Assistant - La Meteo Agricole
 
-Cette integration personnalisee recupere les previsions publiques depuis `lameteoagricole.net` et expose une entite `weather`.
+Cette integration personnalisee recupere les previsions publiques depuis `lameteoagricole.net` et expose une entite `weather`, un capteur d'alertes meteo et quelques capteurs compatibles avec la carte Meteo France HACF.
 
 Elle lit la page de previsions a 10 jours configuree, puis suit automatiquement le lien vers la page heure par heure de la meme commune quand il est present.
 
 ## Installation
+
+### Avec HACS (depot personnalise)
+
+Le depot doit etre public sur GitHub pour etre accessible a HACS.
+Cette methode permet l'installation et les mises a jour depuis HACS ; elle ne signifie pas que le projet est deja reference dans son catalogue par defaut.
+
+[Ouvrir le depot dans HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=romdesgrouas&repository=lameteoagricoleHA&category=integration)
+
+1. Dans HACS, ouvrir le menu puis **Depots personnalises**.
+2. Ajouter `https://github.com/romdesgrouas/lameteoagricoleHA` avec le type **Integration**.
+3. Chercher **La Meteo Agricole** dans HACS et la telecharger.
+4. Redemarrer Home Assistant.
+5. Ajouter **La Meteo Agricole** depuis **Parametres > Appareils et services**.
+
+Pour une installation manuelle existante, faire une sauvegarde puis utiliser HACS pour gerer le meme dossier `custom_components/lameteoagricole`. Conserver l'entree d'integration existante dans Home Assistant.
+
+HACS telecharge le dossier de l'integration depuis GitHub. Le ZIP manuel n'est pas necessaire pour cette methode.
+
+### Installation manuelle
 
 1. Copier le dossier `custom_components/lameteoagricole` dans le dossier `custom_components` de Home Assistant.
 2. Redemarrer Home Assistant.
@@ -24,19 +43,23 @@ On peut aussi saisir seulement le code postal/recherche utilise par l'ancien end
 
 ## Entite Home Assistant
 
-L'integration cree une entite de type `weather`.
+L'integration cree une entite de type `weather` et plusieurs entites de type `sensor`.
 
 Exemple :
 
 ```text
 weather.la_meteo_agricole
+sensor.la_meteo_agricole_rain_chance
+sensor.la_meteo_agricole_cloud_cover
+sensor.la_meteo_agricole_uv
+sensor.la_meteo_agricole_weather_alert
 ```
 
 Le nom exact peut varier selon ton installation. Pour le retrouver :
 
 1. Aller dans **Outils de developpement > Etats**.
-2. Chercher `weather.` ou `la_meteo_agricole`.
-3. Remplacer `weather.la_meteo_agricole` par ton vrai nom d'entite dans les exemples ci-dessous.
+2. Chercher `weather.`, `sensor.` ou `la_meteo_agricole`.
+3. Remplacer `weather.la_meteo_agricole` et `sensor.la_meteo_agricole_weather_alert` par tes vrais noms d'entites dans les exemples ci-dessous.
 
 ## Donnees recuperees
 
@@ -65,6 +88,9 @@ Les previsions quotidiennes contiennent :
 - temperature minimale ;
 - precipitation en mm ;
 - probabilite de precipitation ;
+- humidite ;
+- nebulosite ;
+- indice UV ;
 - vitesse du vent ;
 - rafales ;
 - direction du vent.
@@ -84,6 +110,56 @@ Les previsions heure par heure contiennent :
 - vitesse du vent ;
 - rafales ;
 - direction du vent.
+
+### Capteurs compatibles avec la carte Meteo France HACF
+
+Ces capteurs reprennent les noms attendus par la carte tierce [`hacf-fr/lovelace-meteofrance-weather-card`](https://github.com/hacf-fr/lovelace-meteofrance-weather-card), utilisee sous le type Lovelace `custom:meteofrance-weather-card`.
+
+| Capteur | Donnee |
+| --- | --- |
+| `sensor.la_meteo_agricole_rain_chance` | Probabilite de precipitation |
+| `sensor.la_meteo_agricole_cloud_cover` | Nebulosite |
+| `sensor.la_meteo_agricole_uv` | Indice UV |
+| `sensor.la_meteo_agricole_weather_alert` | Alertes meteo |
+
+Les capteurs `freeze_chance`, `snow_chance` et `next_rain` ne sont pas crees pour l'instant, car la page publique ne fournit pas de donnees fiables equivalentes pour le gel, la neige et la pluie minute par minute.
+
+### Alertes meteo
+
+Les alertes visibles sur la page La Meteo Agricole sont exposees dans un capteur separe.
+
+Exemple :
+
+```text
+sensor.la_meteo_agricole_weather_alert
+```
+
+L'etat du capteur correspond au niveau le plus eleve detecte : `Jaune`, `Orange` ou `Rouge`.
+S'il n'y a pas d'alerte visible sur la page, l'etat est `Aucune alerte`.
+
+Pour rester compatible avec `custom:meteofrance-weather-card`, tous les attributs d'alerte attendus par la carte sont exposes. Quand aucune alerte n'est active pour un phenomene, sa valeur est `Vert`, ce qui permet a la carte HACF d'afficher l'icone neutre/non coloree. `Vert` est donc une valeur technique de compatibilite, pas une alerte.
+
+Attributs compatibles avec la carte `custom:meteofrance-weather-card` :
+
+| Attribut | Description |
+| --- | --- |
+| `Vent violent` | Niveau de vigilance vent |
+| `Pluie-inondation` | Niveau de vigilance pluie-inondation |
+| `Orages` | Niveau de vigilance orages |
+| `Inondation` | Niveau de vigilance inondation |
+| `Neige-verglas` | Niveau de vigilance neige-verglas |
+| `Canicule` | Niveau de vigilance canicule |
+| `Grand-froid` | Niveau de vigilance grand froid |
+| `Avalanches` | Niveau de vigilance avalanches |
+| `Vagues-submersion` | Niveau de vigilance vagues-submersion |
+
+Attributs supplementaires :
+
+| Attribut | Description |
+| --- | --- |
+| `level` | Niveau le plus eleve detecte |
+| `alert_count` | Nombre d'alertes actives detectees |
+| `active_alerts` | Liste detaillee des alertes detectees |
 
 ### Ephemeride
 
@@ -121,6 +197,7 @@ Lune :
 ## Exemples de cartes Home Assistant
 
 Dans tous les exemples, remplace `weather.la_meteo_agricole` par le vrai nom de ton entite.
+Remplace aussi `sensor.la_meteo_agricole_weather_alert` par le vrai nom du capteur d'alertes si tu l'utilises.
 
 ### Carte meteo native
 
@@ -140,6 +217,39 @@ entity: weather.la_meteo_agricole
 forecast_type: hourly
 show_current: true
 show_forecast: true
+```
+
+### Carte Meteo France custom
+
+Si tu utilises la carte [`hacf-fr/lovelace-meteofrance-weather-card`](https://github.com/hacf-fr/lovelace-meteofrance-weather-card), tu peux garder la carte et remplacer les entites par celles de La Meteo Agricole :
+
+```yaml
+type: custom:meteofrance-weather-card
+entity: weather.la_meteo_agricole
+forecast: true
+alert_forecast: true
+animated_icons: false
+details: false
+one_hour_forecast: false
+current: false
+daily_forecast: false
+hourly_forecast: false
+wind_forecast_icons: false
+humidity_forecast: false
+hourly_forecast_details: false
+detailEntity: sensor.la_meteo_agricole_rain_chance
+cloudCoverEntity: sensor.la_meteo_agricole_cloud_cover
+rainChanceEntity: sensor.la_meteo_agricole_rain_chance
+uvEntity: sensor.la_meteo_agricole_uv
+alertEntity: sensor.la_meteo_agricole_weather_alert
+```
+
+Les entites suivantes ne sont pas renseignees volontairement :
+
+```yaml
+freezeChanceEntity:
+snowChanceEntity:
+rainForecastEntity:
 ```
 
 ### Carte Markdown pour l'ephemeride
@@ -224,6 +334,12 @@ Dans **Outils de developpement > Modeles**, tu peux tester :
 {{ state_attr('weather.la_meteo_agricole', 'saint_of_day') }}
 {{ state_attr('weather.la_meteo_agricole', 'moon_phase') }}
 {{ state_attr('weather.la_meteo_agricole', 'moon_illumination') }}
+{{ states('sensor.la_meteo_agricole_weather_alert') }}
+{{ states('sensor.la_meteo_agricole_rain_chance') }}
+{{ states('sensor.la_meteo_agricole_cloud_cover') }}
+{{ states('sensor.la_meteo_agricole_uv') }}
+{{ state_attr('sensor.la_meteo_agricole_weather_alert', 'Orages') }}
+{{ state_attr('sensor.la_meteo_agricole_weather_alert', 'Canicule') }}
 ```
 
 Pour voir tous les attributs exposes :
