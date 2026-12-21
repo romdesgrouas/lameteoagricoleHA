@@ -4,8 +4,8 @@
   "codeowners": ["@romdesgrouas"],
   "config_flow": true,
   "documentation": "https://github.com/romdesgrouas/lameteoagricoleHA",
-  "issue_tracker": "https://github.com/romdesgrouas/lameteoagricoleHA/issues",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/romdesgrouas/lameteoagricoleHA/issues",
   "requirements": [],
   "version": "0.4.0"
 }
