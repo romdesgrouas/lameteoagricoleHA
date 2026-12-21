@@ -6,22 +6,21 @@ Elle lit la page de previsions a 10 jours configuree, puis suit automatiquement 
 
 ## Installation
 
-### Avec HACS (depot personnalise)
+### Avec le Marketplace Home Assistant (2026.11 ou plus recent)
 
-Le depot doit etre public sur GitHub pour etre accessible a HACS.
-Cette methode permet l'installation et les mises a jour depuis HACS ; elle ne signifie pas que le projet est deja reference dans son catalogue par defaut.
+Le Marketplace remplace HACS depuis Home Assistant 2026.11. Le depot public peut etre ajoute par son lien GitHub avant son referencement dans le catalogue.
 
-[Ouvrir le depot dans HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=romdesgrouas&repository=lameteoagricoleHA&category=integration)
+[Ouvrir le depot dans le Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=romdesgrouas&repository=lameteoagricoleHA&category=integration)
 
-1. Dans HACS, ouvrir le menu puis **Depots personnalises**.
-2. Ajouter `https://github.com/romdesgrouas/lameteoagricoleHA` avec le type **Integration**.
-3. Chercher **La Meteo Agricole** dans HACS et la telecharger.
+1. Aller dans **Parametres > Marketplace > Ajouter grace a un lien GitHub**.
+2. Saisir `https://github.com/romdesgrouas/lameteoagricoleHA` et connecter GitHub si Home Assistant le demande.
+3. Ouvrir **La Meteo Agricole** dans le Marketplace et l'installer.
 4. Redemarrer Home Assistant.
 5. Ajouter **La Meteo Agricole** depuis **Parametres > Appareils et services**.
 
-Pour une installation manuelle existante, faire une sauvegarde puis utiliser HACS pour gerer le meme dossier `custom_components/lameteoagricole`. Conserver l'entree d'integration existante dans Home Assistant.
+Pour une installation manuelle existante, faire une sauvegarde puis utiliser le Marketplace pour gerer le meme dossier `custom_components/lameteoagricole`. Conserver l'entree d'integration existante dans Home Assistant.
 
-HACS telecharge le dossier de l'integration depuis GitHub. Le ZIP manuel n'est pas necessaire pour cette methode.
+Le Marketplace telecharge le dossier de l'integration depuis GitHub. Le ZIP manuel n'est pas necessaire pour cette methode.
 
 ### Installation manuelle
 
